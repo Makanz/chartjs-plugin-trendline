@@ -7,6 +7,7 @@ overrides:
   baseline-browser-mapping: '>=2.11.0'
   minimatch: '>=11.0.1 <11.0.10'
   glob: '>=14.0.6 <15.0.0'
+  cross-spawn: '>=7.1.0 <8.0.0'
 ignoredBuiltDependencies:
   - unrs-resolver
 strictDepBuilds: false
