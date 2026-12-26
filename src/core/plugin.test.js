@@ -367,6 +367,51 @@ describe('pluginTrendlineLinear.beforeInit - legend generation', () => {
         expect(() => pluginTrendlineLinear.beforeInit(chartInstance)).not.toThrow();
     });
 
+    // Chart.js writes generateLabels to the shared options or to Chart.defaults,
+    // so the next chart on the page starts with the function of the previous one.
+    it('adds one legend item per trendline when charts share their legend labels options', () => {
+        chartInstance.data.datasets = [
+            { label: 'Sales', data: [1, 2, 3], trendlineLinear: { legend: { text: 'Trend' } } },
+        ];
+        const secondChart = {
+            data: {
+                datasets: [
+                    { label: 'Costs', data: [3, 2, 1], trendlineLinear: { legend: { text: 'Second trend' } } },
+                ],
+            },
+            legend: chartInstance.legend,
+        };
+
+        pluginTrendlineLinear.beforeInit(chartInstance);
+        const { generateLabels } = chartInstance.legend.options.labels;
+        pluginTrendlineLinear.beforeInit(secondChart);
+
+        // Not wrapped again, or the calls would nest deeper with every chart.
+        expect(chartInstance.legend.options.labels.generateLabels).toBe(generateLabels);
+        expect(generateLabels(chartInstance).map((item) => item.text)).toEqual(['Dataset 1', 'Trend']);
+        expect(generateLabels(secondChart).map((item) => item.text)).toEqual(['Dataset 1', 'Second trend']);
+    });
+
+    it('adds one legend item when a custom generateLabels calls the wrapped default', () => {
+        const datasets = [
+            { label: 'Sales', data: [1, 2, 3], trendlineLinear: { legend: { text: 'Trend' } } },
+        ];
+        chartInstance.data.datasets = datasets;
+        pluginTrendlineLinear.beforeInit(chartInstance);
+
+        const defaultLabels = chartInstance.legend.options.labels;
+        const customLabels = {
+            generateLabels: (chart) => [{ text: 'Custom' }, ...defaultLabels.generateLabels(chart)],
+        };
+        const secondChart = { data: { datasets }, legend: { options: { labels: customLabels } } };
+        pluginTrendlineLinear.beforeInit(secondChart);
+
+        const texts = () => customLabels.generateLabels(secondChart).map((item) => item.text);
+        expect(texts()).toEqual(['Custom', 'Dataset 1', 'Trend']);
+        // The legend is rebuilt on every update.
+        expect(texts()).toEqual(['Custom', 'Dataset 1', 'Trend']);
+    });
+
     it('does not wrap generateLabels when the chart has no trendline legend config', () => {
         chartInstance.legend = undefined;
         chartInstance.data.datasets = [{ label: 'Plain', data: [1, 2, 3] }];
