@@ -1465,6 +1465,52 @@ const sortTrendlineDatasets = (datasets) =>
             return orderA - orderB;
         });
 
+/**
+ * The generateLabels functions made by withTrendlineItems.
+ * @type {WeakSet<Function>}
+ */
+const wrappedGenerators = new WeakSet();
+
+/**
+ * Charts whose legend items are being generated right now.
+ * @type {WeakSet<Chart>}
+ */
+const generatingCharts = new WeakSet();
+
+/**
+ * Wraps a generateLabels function so it also returns the trendline items.
+ * @param {Function} originalGenerateLabels - The function to wrap
+ * @returns {Function} The wrapped generateLabels function
+ */
+const withTrendlineItems = (originalGenerateLabels) => {
+    const generateLabels = function (chart) {
+        // A custom generateLabels often calls the Chart.js default, which may be
+        // wrapped as well. Only the outermost call adds the trendline items.
+        if (generatingCharts.has(chart)) return originalGenerateLabels(chart);
+
+        let labels;
+        generatingCharts.add(chart);
+        try {
+            labels = originalGenerateLabels(chart);
+        } finally {
+            generatingCharts.delete(chart);
+        }
+
+        chart.data.datasets.forEach((dataset) => {
+            const trendlineConfig = dataset.trendlineLinear || dataset.trendlineExponential;
+            const item = createLegendItemFromTrendline(dataset, trendlineConfig);
+            if (item) {
+                labels.push(item);
+            }
+        });
+
+        return labels;
+    };
+
+    wrappedGenerators.add(generateLabels);
+    return generateLabels;
+};
+
 const pluginTrendlineLinear = {
     id: 'chartjs-plugin-trendline',
 
@@ -1536,21 +1582,12 @@ const pluginTrendlineLinear = {
         const legendLabels = chartInstance.legend?.options?.labels;
         if (!legendLabels) return;
 
-        const originalGenerateLabels = legendLabels.generateLabels;
+        // Chart.js stores this assignment in the options the chart was created
+        // with, or in Chart.defaults when it has no legend options. Both can be
+        // shared by several charts, so the function may already be wrapped.
+        if (wrappedGenerators.has(legendLabels.generateLabels)) return;
 
-        legendLabels.generateLabels = function (chart) {
-            const defaultLabels = originalGenerateLabels(chart);
-
-            chart.data.datasets.forEach((dataset) => {
-                const trendlineConfig = dataset.trendlineLinear || dataset.trendlineExponential;
-                const item = createLegendItemFromTrendline(dataset, trendlineConfig);
-                if (item) {
-                    defaultLabels.push(item);
-                }
-            });
-
-            return defaultLabels;
-        };
+        legendLabels.generateLabels = withTrendlineItems(legendLabels.generateLabels);
     },
 };
 
