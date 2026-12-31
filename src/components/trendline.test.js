@@ -901,13 +901,39 @@ describe('addFitter - Exponential Trendlines', () => {
     });
 
     test('Exponential trendline with invalid data (hasValidData = false)', () => {
+        mockDataset.data = [{ x: 0, y: 1 }, { x: 1, y: 2 }, { x: 2, y: -5 }, { x: 3, y: 16 }];
+        mockDatasetMeta.data = [{x:0, y:1}];
         mockExponentialFitterInstance.hasValidData = false;
         mockExponentialFitterInstance.count = 3;
-        
+        mockExponentialFitterInstance.minx = 0;
+        mockExponentialFitterInstance.maxx = 2;
+        mockExponentialFitterInstance.f = jest.fn(() => 0);
+
         addFitter(mockDatasetMeta, mockCtx, mockDataset, mockXScale, mockYScale);
-        
+
         expect(drawingUtils.drawTrendline).not.toHaveBeenCalled();
+        expect(drawingUtils.drawTrendlinePath).not.toHaveBeenCalled();
         expect(labelUtils.addTrendlineLabel).not.toHaveBeenCalled();
+    });
+
+    test('Exponential trendline still draws for positive data (regression guard)', () => {
+        mockDatasetMeta.data = [{x:0, y:2}];
+        mockExponentialFitterInstance.minx = 0;
+        mockExponentialFitterInstance.maxx = 2;
+        mockExponentialFitterInstance.count = 3;
+        mockExponentialFitterInstance.f = jest.fn(x => 2 * Math.exp(0.5 * x));
+
+        mockXScale.getPixelForValue = jest.fn(val => {
+            if (val === 0) return 50;
+            if (val === 2) return 250;
+            return val * 100 + 50;
+        });
+        mockDatasetMeta.controller.chart.scales.y.getPixelForValue = jest.fn(val => 80 + val * 40);
+
+        addFitter(mockDatasetMeta, mockCtx, mockDataset, mockXScale, mockYScale);
+
+        expect(drawingUtils.drawTrendlinePath).toHaveBeenCalledTimes(1);
+        expect(labelUtils.addTrendlineLabel).toHaveBeenCalled();
     });
 
     test('Exponential trendline with time scale', () => {

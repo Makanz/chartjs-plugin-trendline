@@ -510,8 +510,8 @@ export const addFitter = (datasetMeta, ctx, dataset, xScale, yScale, fitCache) =
 
     // --- Trendline Coordinate Calculation ---
     // Ensure there are enough points to form a trendline.
-    if (fitter.count < 2) {
-        return; // Not enough data points to calculate a trendline.
+    if (fitter.count < 2 || fitter.hasValidData === false) {
+        return; // Not enough data points or the exponential fit rejected non-positive y values.
     }
 
     const chartArea = datasetMeta.controller.chart.chartArea; // Defines the drawable area in pixels.
